@@ -8,6 +8,9 @@ on:
     - cron: "0 4 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   hassfest:
     name: Hassfest
@@ -37,12 +40,25 @@ jobs:
       - run: ruff check custom_components tests
 
   tests:
-    name: Unit tests
+    name: Protocol tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install pytest pytest-asyncio
-      - run: python -m pytest tests/ -v
+      - run: pip install pytest pytest-asyncio pytest-timeout
+      - run: python -m pytest tests/test_protocol.py -v --timeout=60
+
+  ha-tests:
+    name: Home Assistant tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pytest-homeassistant-custom-component
+      - run: python -m pytest tests/ha -v

@@ -189,7 +189,15 @@ class NilesZR6Client:
         for _ in range(max_lines):
             try:
                 line = await self._read_line(reader)
-            except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError):
+            except (
+                asyncio.TimeoutError,
+                asyncio.IncompleteReadError,
+                asyncio.LimitOverrunError,
+                OSError,
+            ):
+                # A late reply could still arrive and be read as the answer to
+                # the next command; never reuse a persistent connection then.
+                self._mark_dirty()
                 return ""
             if not line:
                 continue
@@ -458,7 +466,12 @@ class NilesZR6Client:
                 for _ in range(10):
                     try:
                         line = await self._read_line(reader)
-                    except (asyncio.TimeoutError, asyncio.IncompleteReadError, OSError):
+                    except (
+                        asyncio.TimeoutError,
+                        asyncio.IncompleteReadError,
+                        asyncio.LimitOverrunError,
+                        OSError,
+                    ):
                         break
                     if line:
                         _LOGGER.debug("RX: %s", line)

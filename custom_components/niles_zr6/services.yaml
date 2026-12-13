@@ -1,5 +1,10 @@
 all_zones_source:
   fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: niles_zr6
     source:
       required: true
       example: 3
@@ -9,10 +14,21 @@ all_zones_source:
           max: 6
           mode: box
 
-all_zones_off: {}
+all_zones_off:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: niles_zr6
 
 tune:
   fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: niles_zr6
     frequency:
       required: true
       example: "102.7"
@@ -21,6 +37,11 @@ tune:
 
 send_command:
   fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: niles_zr6
     command:
       required: true
       example: "znc,5"

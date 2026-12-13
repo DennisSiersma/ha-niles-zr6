@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import re
+
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_PORT, Platform
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID, CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
     ServiceResponse,
     SupportsResponse,
 )
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     ATTR_COMMAND,
@@ -33,7 +36,7 @@ from .const import (
     SERVICE_SEND_COMMAND,
     SERVICE_TUNE,
 )
-from .coordinator import NilesZR6Coordinator
+from .coordinator import NilesZR6ConfigEntry, NilesZR6Coordinator
 from .protocol import CMD_OFF, CMD_SOURCE, NilesZR6Client, NilesZR6Error
 
 PLATFORMS: list[Platform] = [
@@ -43,32 +46,72 @@ PLATFORMS: list[Platform] = [
     Platform.SENSOR,
 ]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# FM 'XXX.X' (e.g. 102.7) or AM 'XXXX' (e.g. 0560), per the protocol document.
+_FREQUENCY_RE = re.compile(r"^(\d{2,3}\.\d|\d{4})$")
+# One printable ASCII protocol line: no CR/LF, so a single service call can
+# never smuggle extra commands onto the bus.
+_RAW_COMMAND_RE = re.compile(r"^[\x20-\x7e]{1,64}$")
+
+_ENTRY_SCHEMA = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
+
 SERVICE_ALL_ZONES_SOURCE_SCHEMA = vol.Schema(
     {
+        **_ENTRY_SCHEMA,
         vol.Required(ATTR_SOURCE): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=NUM_SOURCES)
-        )
+        ),
     }
 )
-SERVICE_TUNE_SCHEMA = vol.Schema({vol.Required(ATTR_FREQUENCY): cv.string})
-SERVICE_SEND_COMMAND_SCHEMA = vol.Schema({vol.Required(ATTR_COMMAND): cv.string})
+SERVICE_ALL_ZONES_OFF_SCHEMA = vol.Schema(_ENTRY_SCHEMA)
+SERVICE_TUNE_SCHEMA = vol.Schema(
+    {
+        **_ENTRY_SCHEMA,
+        vol.Required(ATTR_FREQUENCY): vol.All(cv.string, vol.Match(_FREQUENCY_RE)),
+    }
+)
+SERVICE_SEND_COMMAND_SCHEMA = vol.Schema(
+    {
+        **_ENTRY_SCHEMA,
+        vol.Required(ATTR_COMMAND): vol.All(cv.string, vol.Match(_RAW_COMMAND_RE)),
+    }
+)
 
 
-def _get_coordinator(hass: HomeAssistant) -> NilesZR6Coordinator:
-    """Return the coordinator of the first loaded entry."""
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+def _get_coordinator(hass: HomeAssistant, call: ServiceCall) -> NilesZR6Coordinator:
+    """Return the coordinator targeted by a service call.
+
+    With a single configured receiver ``config_entry_id`` may be omitted.
+    """
+    if entry_id := call.data.get(ATTR_CONFIG_ENTRY_ID):
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is None or entry.domain != DOMAIN:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="entry_not_found"
+            )
+        if entry.state is not ConfigEntryState.LOADED:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="entry_not_loaded"
+            )
         return entry.runtime_data
-    raise HomeAssistantError("Niles ZR-6 is not set up")
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="entry_not_loaded"
+        )
+    if len(entries) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="entry_required"
+        )
+    return entries[0].runtime_data
 
 
-def _async_register_services(hass: HomeAssistant) -> None:
-    """Register domain-level services (idempotent)."""
-
-    if hass.services.has_service(DOMAIN, SERVICE_ALL_ZONES_SOURCE):
-        return
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the integration's actions (once, independent of entries)."""
 
     async def _all_zones_source(call: ServiceCall) -> None:
-        coordinator = _get_coordinator(hass)
+        coordinator = _get_coordinator(hass, call)
         source: int = call.data[ATTR_SOURCE]
         try:
             await coordinator.client.async_global_command(CMD_SOURCE[source])
@@ -77,7 +120,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
         await coordinator.async_request_refresh()
 
     async def _all_zones_off(call: ServiceCall) -> None:
-        coordinator = _get_coordinator(hass)
+        coordinator = _get_coordinator(hass, call)
         try:
             await coordinator.client.async_global_command(CMD_OFF)
         except NilesZR6Error as err:
@@ -85,14 +128,14 @@ def _async_register_services(hass: HomeAssistant) -> None:
         await coordinator.async_request_refresh()
 
     async def _tune(call: ServiceCall) -> None:
-        coordinator = _get_coordinator(hass)
+        coordinator = _get_coordinator(hass, call)
         try:
             await coordinator.client.async_tune(call.data[ATTR_FREQUENCY])
         except NilesZR6Error as err:
             raise HomeAssistantError(str(err)) from err
 
     async def _send_command(call: ServiceCall) -> ServiceResponse:
-        coordinator = _get_coordinator(hass)
+        coordinator = _get_coordinator(hass, call)
         try:
             lines = await coordinator.client.async_send_raw(call.data[ATTR_COMMAND])
         except NilesZR6Error as err:
@@ -105,7 +148,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         _all_zones_source,
         schema=SERVICE_ALL_ZONES_SOURCE_SCHEMA,
     )
-    hass.services.async_register(DOMAIN, SERVICE_ALL_ZONES_OFF, _all_zones_off)
+    hass.services.async_register(
+        DOMAIN, SERVICE_ALL_ZONES_OFF, _all_zones_off, schema=SERVICE_ALL_ZONES_OFF_SCHEMA
+    )
     hass.services.async_register(
         DOMAIN, SERVICE_TUNE, _tune, schema=SERVICE_TUNE_SCHEMA
     )
@@ -116,9 +161,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
         schema=SERVICE_SEND_COMMAND_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
+    return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: NilesZR6ConfigEntry) -> bool:
     """Set up Niles ZR-6 from a config entry."""
     conf = {**entry.data, **entry.options}
     client = NilesZR6Client(
@@ -144,7 +190,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     linked_zones = [int(z) for z in conf.get(CONF_LINKED_ZONES, [])]
     coordinator = NilesZR6Coordinator(
-        hass, client, zones, scan_interval, linked_zones
+        hass, entry, client, zones, scan_interval, linked_zones
     )
     try:
         await coordinator.async_config_entry_first_refresh()
@@ -155,22 +201,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise
 
     entry.runtime_data = coordinator
-    _async_register_services(hass)
-
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    # Options changes reload the entry via OptionsFlowWithReload; reconfigure
+    # uses async_update_reload_and_abort. No separate update listener (that
+    # combination is an error from Home Assistant 2026.12).
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload the integration when options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
-
-
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: NilesZR6ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        coordinator: NilesZR6Coordinator = entry.runtime_data
-        await coordinator.client.async_disconnect()
+        await entry.runtime_data.client.async_disconnect()
     return unload_ok

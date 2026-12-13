@@ -54,6 +54,10 @@
       "name": "All zones: select source (party mode)",
       "description": "Selects a source in all party-mode-enabled zones at once (znt global command). Also powers those zones on.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The Niles ZR-6 to control. Only needed when more than one is configured."
+        },
         "source": {
           "name": "Source",
           "description": "Source number 1-6."
@@ -62,12 +66,22 @@
     },
     "all_zones_off": {
       "name": "All zones off",
-      "description": "Turns all zones off at once (znt global command)."
+      "description": "Turns all zones off at once (znt global command).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The Niles ZR-6 to control. Only needed when more than one is configured."
+        }
+      }
     },
     "tune": {
       "name": "Tune radio",
       "description": "Direct-tunes the built-in tuner. FM: 'XXX.X' (e.g. 102.7), AM: 'XXXX' (e.g. 0560). The tuner must be the selected source in the active zone.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The Niles ZR-6 to control. Only needed when more than one is configured."
+        },
         "frequency": {
           "name": "Frequency",
           "description": "Station frequency."
@@ -78,11 +92,29 @@
       "name": "Send raw command",
       "description": "Sends a raw protocol command to the ZR-6 and returns the response lines. For diagnostics/advanced use.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "The Niles ZR-6 to control. Only needed when more than one is configured."
+        },
         "command": {
           "name": "Command",
           "description": "Raw ASCII command without carriage return, e.g. 'znc,5'."
         }
       }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "The selected Niles ZR-6 config entry was not found."
+    },
+    "entry_not_loaded": {
+      "message": "The Niles ZR-6 is not loaded."
+    },
+    "entry_required": {
+      "message": "More than one Niles ZR-6 is configured; select the receiver to use."
+    },
+    "unknown_source": {
+      "message": "Unknown source: {source}"
     }
   }
 }

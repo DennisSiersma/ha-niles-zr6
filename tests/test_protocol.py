@@ -92,11 +92,14 @@ class FakeZR6:
 
     async def stop(self):
         self._server.close()
-        await self._server.wait_closed()
-        # Drop established connections too (simulates a bridge going away).
+        # Drop established connections first (simulates a bridge going away).
+        # Since Python 3.12.1 Server.wait_closed() waits for every open
+        # connection, so closing them afterwards deadlocks on a persistent
+        # client connection.
         for w in list(self._writers):
             w.close()
         self._writers.clear()
+        await self._server.wait_closed()
 
     def _status_line(self):
         z = self.zones[self.active_zone]
