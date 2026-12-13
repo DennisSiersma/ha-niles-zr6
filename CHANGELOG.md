@@ -26,7 +26,8 @@ Release-readiness for the HACS default catalog / Home Assistant Marketplace.
 - `tune` validates the frequency format and `send_command` accepts a single
   printable ASCII line only (no CR/LF injection).
 - Coordinator receives its config entry explicitly; typed `runtime_data`.
-- Added brand icon (`brand/icon.png`, `brand/icon@2x.png`).
+- Added brand icon (`brand/icon.png`, `brand/icon@2x.png`) and the manifest
+  category `media_entertainment.speakers_audio`.
 - Home Assistant tests (config flow, setup, entities, actions, options
   reload, reconfigure) with `pytest-homeassistant-custom-component`, in CI.
 - Minimum Home Assistant version raised to 2025.8.0 (needed for

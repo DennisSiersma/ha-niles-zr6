@@ -1,6 +1,9 @@
 {
   "domain": "niles_zr6",
   "name": "Niles ZR-6 MultiZone Receiver",
+  "categories": [
+    "media_entertainment.speakers_audio"
+  ],
   "codeowners": [
     "@DennisSiersma"
   ],
