@@ -8,6 +8,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -99,11 +100,10 @@ class NilesToneNumber(CoordinatorEntity[NilesZR6Coordinator], NumberEntity):
                 self._zone, self._control, int(value)
             )
         except NilesZR6Error as err:
-            _LOGGER.error(
-                "Zone %s set %s failed: %s", self._zone, self._control, err
-            )
             await self.coordinator.async_request_refresh()
-            return
+            raise HomeAssistantError(
+                f"Zone {self._zone} set {self._control} failed: {err}"
+            ) from err
         if status is not None:
             self.coordinator.apply_status(status)
         else:

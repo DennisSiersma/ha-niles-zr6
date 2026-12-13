@@ -55,8 +55,8 @@ Manual alternative: copy `custom_components/niles_zr6` into your `config/custom_
 ## Configuration
 
 1. **Settings → Devices & Services → Add Integration → Niles ZR-6 MultiZone Receiver**.
-2. Enter the bridge **host** (e.g. `192.168.1.250`), **port** (e.g. `23`) and the **number of zones** in use (1–18; a single ZR-6 chassis has 6).
-3. On the next page, name your zones (e.g. Toilet, Eetkamer, Speelkamer, Woonkamer) and the 6 sources.
+2. Enter the bridge **host** (e.g. `192.168.1.50`), **port** (e.g. `23`) and the **number of zones** in use (1–18; a single ZR-6 chassis has 6).
+3. On the next page, name your zones (e.g. Kitchen, Living room, Patio) and the 6 sources.
 
 Afterwards you can change the zone count, **poll interval**, **connection mode** (shared/exclusive), and zone/source names via the entry's **Configure** button, and the bridge host/port via **⋯ → Reconfigure**.
 

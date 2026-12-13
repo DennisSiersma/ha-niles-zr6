@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 (2026-12-13)
+
+### Fixed
+- Unit tests no longer hang on Python 3.12.1+ (the fake server closed its
+  client connections after `wait_closed()`, which now waits for them). CI
+  test job gets a 10-minute timeout.
+- Failed commands (power, source, volume, mute, bass/treble) now raise an
+  error in the UI instead of only logging it, so a failed action is visible.
+- Diagnostics redact the bridge host.
+
+### Changed
+- `hacs.json` declares the minimum Home Assistant version (2025.3.0).
+- `EntityCategory` imported from `homeassistant.const`.
+
 ## 1.3.0 (2026-07-03)
 
 ### Added

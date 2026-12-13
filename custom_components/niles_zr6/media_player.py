@@ -12,6 +12,7 @@ from homeassistant.components.media_player import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -151,9 +152,10 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
                 else None,
             )
         except NilesZR6Error as err:
-            _LOGGER.error("Zone %s command %s failed: %s", self._zone, code, err)
             await self.coordinator.async_request_refresh()
-            return
+            raise HomeAssistantError(
+                f"Zone {self._zone} command {code} failed: {err}"
+            ) from err
         if statuses:
             self.coordinator.apply_statuses(statuses)
         else:
@@ -186,9 +188,10 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
                 self._zone, target
             )
         except NilesZR6Error as err:
-            _LOGGER.error("Zone %s set volume failed: %s", self._zone, err)
             await self.coordinator.async_request_refresh()
-            return
+            raise HomeAssistantError(
+                f"Zone {self._zone} set volume failed: {err}"
+            ) from err
         if status is not None:
             self.coordinator.apply_status(status)
         else:
@@ -201,8 +204,7 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
 
     async def async_select_source(self, source: str) -> None:
         if source not in self._sources:
-            _LOGGER.warning("Unknown source: %s", source)
-            return
+            raise HomeAssistantError(f"Unknown source: {source}")
         await self._async_command(
             CMD_SOURCE[self._sources.index(source) + 1], verify_all=True
         )
