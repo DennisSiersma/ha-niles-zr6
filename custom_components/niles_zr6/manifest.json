@@ -1,12 +1,14 @@
 {
   "domain": "niles_zr6",
   "name": "Niles ZR-6 MultiZone Receiver",
-  "codeowners": ["@DennisSiersma"],
+  "codeowners": [
+    "@DennisSiersma"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/DennisSiersma/ha-niles-zr6",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/DennisSiersma/ha-niles-zr6/issues",
   "requirements": [],
-  "version": "1.3.1"
+  "version": "1.4.0"
 }

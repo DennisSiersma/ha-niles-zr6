@@ -5,16 +5,14 @@ from __future__ import annotations
 import logging
 
 from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_NUM_ZONES, CONF_ZONE_NAMES, DOMAIN
-from .coordinator import NilesZR6Coordinator
+from .const import CONF_NUM_ZONES, CONF_ZONE_NAMES
+from .coordinator import NilesZR6ConfigEntry, NilesZR6Coordinator, device_info
 from .protocol import TONE_MAX, TONE_MIN, NilesZR6Error
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,11 +22,11 @@ TONE_CONTROLS = ("bass", "treble")
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: NilesZR6ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up bass/treble number entities, two per zone."""
-    coordinator: NilesZR6Coordinator = entry.runtime_data
+    coordinator = entry.runtime_data
     conf = {**entry.data, **entry.options}
     zone_names: dict[str, str] = conf.get(CONF_ZONE_NAMES, {})
 
@@ -59,7 +57,7 @@ class NilesToneNumber(CoordinatorEntity[NilesZR6Coordinator], NumberEntity):
     def __init__(
         self,
         coordinator: NilesZR6Coordinator,
-        entry: ConfigEntry,
+        entry: NilesZR6ConfigEntry,
         zone: int,
         zone_name: str,
         control: str,
@@ -72,12 +70,7 @@ class NilesToneNumber(CoordinatorEntity[NilesZR6Coordinator], NumberEntity):
         self._attr_icon = (
             "mdi:speaker" if control == "bass" else "mdi:music-clef-treble"
         )
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="Niles ZR-6",
-            manufacturer="Niles Audio",
-            model="ZR-6 MultiZone Receiver",
-        )
+        self._attr_device_info = device_info(entry)
 
     @property
     def _status(self):
@@ -102,7 +95,7 @@ class NilesToneNumber(CoordinatorEntity[NilesZR6Coordinator], NumberEntity):
         except NilesZR6Error as err:
             await self.coordinator.async_request_refresh()
             raise HomeAssistantError(
-                f"Zone {self._zone} set {self._control} failed: {err}"
+                f"Zone {self._zone}: setting {self._control} failed: {err}"
             ) from err
         if status is not None:
             self.coordinator.apply_status(status)

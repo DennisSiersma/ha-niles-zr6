@@ -22,6 +22,8 @@ Diagnostic entities: connection `binary_sensor` and last-response `sensor`. A di
 | `niles_zr6.tune` | Direct-tune the tuner (`src,11,<freq>`; FM `102.7`, AM `0560`) |
 | `niles_zr6.send_command` | Send a raw protocol command and get the response lines back (diagnostics) |
 
+All actions take an optional `config_entry_id`; it is only required when more than one ZR-6 is configured.
+
 ## Hardware setup
 
 Connect the ZR-6's 3.5 mm RS-232 jack (tip = TX, ring = RX, sleeve = GND) to an RS232-to-IP adapter configured as a raw TCP server:
@@ -44,19 +46,30 @@ Caveat: if the *other* client holds a persistent connection, this integration ca
 
 If the integration is the **only** client on the bridge, switch the **connection mode** to `exclusive` in the options flow. The integration then keeps a single TCP connection open (with automatic reconnect when the bridge drops it), eliminating the connect/disconnect overhead of every poll and command — noticeably faster commands and volume slider moves. Use `shared` (the default) whenever another tool talks to the same bridge.
 
-## Installation (HACS)
+## Requirements
+
+- Home Assistant **2025.8** or newer.
+- An RS232-over-IP bridge connected to the ZR-6 (see *Hardware setup*).
+
+## Installation
+
+### HACS / Home Assistant Marketplace
+
+Until the integration is listed in the default catalog, add it as a custom repository:
 
 1. In HACS, open **⋮ → Custom repositories**.
 2. Add `https://github.com/DennisSiersma/ha-niles-zr6` with type **Integration**.
 3. Install **Niles ZR-6 MultiZone Receiver** and restart Home Assistant.
 
-Manual alternative: copy `custom_components/niles_zr6` into your `config/custom_components/` folder and restart.
+### Manual
+
+Copy `custom_components/niles_zr6` into your `config/custom_components/` folder and restart Home Assistant.
 
 ## Configuration
 
 1. **Settings → Devices & Services → Add Integration → Niles ZR-6 MultiZone Receiver**.
 2. Enter the bridge **host** (e.g. `192.168.1.50`), **port** (e.g. `23`) and the **number of zones** in use (1–18; a single ZR-6 chassis has 6).
-3. On the next page, name your zones (e.g. Kitchen, Living room, Patio) and the 6 sources.
+3. On the next page, name your zones (e.g. Kitchen, Living room) and the 6 sources.
 
 Afterwards you can change the zone count, **poll interval**, **connection mode** (shared/exclusive), and zone/source names via the entry's **Configure** button, and the bridge host/port via **⋯ → Reconfigure**.
 
@@ -98,18 +111,25 @@ The full document also defines transport codes (play/pause/etc.), digit keys, an
 
 ## Development
 
-Unit tests (no Home Assistant install required — includes a fake ZR-6 TCP server):
+Protocol tests (no Home Assistant install required — includes a fake ZR-6 TCP server):
 
 ```bash
-python -m pytest tests/ -v
+python -m pytest tests/test_protocol.py -v
 ```
 
-CI runs [hassfest](https://developers.home-assistant.io/blog/2020/04/16/hassfest/), [HACS validation](https://github.com/hacs/action) and the unit tests on every push and PR.
+Home Assistant tests (config flow, setup, entities, actions, options reload) against the same fake server:
+
+```bash
+pip install pytest-homeassistant-custom-component
+python -m pytest tests/ha -v
+```
+
+CI runs [hassfest](https://developers.home-assistant.io/blog/2020/04/16/hassfest/), [HACS validation](https://github.com/hacs/action), ruff and both test suites on every push and PR.
 
 ## Credits
 
 - Protocol: Niles Audio, *ZR-6 MultiZone Receiver RS-232C Control Protocols* ([PDF](https://nilesaudio.com/sites/nilesaudio.com/files/_/techsupport/pdf/zr6_control_codes.pdf))
-- Command behavior verified against a working Node-RED setup by Dennis Siersma.
+- Command behavior verified on real hardware by Dennis Siersma.
 
 ## License
 

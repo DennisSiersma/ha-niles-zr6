@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0 (2026-12-13)
+
+Release-readiness for the HACS default catalog / Home Assistant Marketplace.
+
+### Fixed
+- **Compatibility with Home Assistant 2026.12**: the options flow now uses
+  `OptionsFlowWithReload` instead of an update listener. Combining an update
+  listener with `async_update_reload_and_abort` (used by Reconfigure) is an
+  error from 2026.12.
+- Reconfigure now updates the entry's unique ID when host/port change and
+  refuses a host/port that another entry already uses.
+- Selecting an unknown source is now a translated validation error.
+- Exclusive mode: a timed-out reply now drops the persistent connection, so a
+  late reply can never be read as the answer to the next command.
+
+- Fresh installs got entity IDs without the device prefix for the
+  diagnostic entities (`binary_sensor.connection`, `sensor.last_response`):
+  those platforms registered the device without a name. All entities now
+  share the full device info. Existing entity IDs are not changed.
+
+### Changed
+- Actions are registered once in `async_setup` and take an optional
+  `config_entry_id` (required only with more than one receiver).
+- `tune` validates the frequency format and `send_command` accepts a single
+  printable ASCII line only (no CR/LF injection).
+- Coordinator receives its config entry explicitly; typed `runtime_data`.
+- Added brand icon (`brand/icon.png`, `brand/icon@2x.png`).
+- Home Assistant tests (config flow, setup, entities, actions, options
+  reload, reconfigure) with `pytest-homeassistant-custom-component`, in CI.
+- Minimum Home Assistant version raised to 2025.8.0 (needed for
+  `OptionsFlowWithReload`).
+
 ## 1.3.1 (2026-12-13)
 
 ### Fixed

@@ -6,7 +6,9 @@ import logging
 import time
 from datetime import datetime, timedelta
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -20,6 +22,8 @@ from .protocol import NilesZR6Client, NilesZR6Error, ZoneStatus
 
 _LOGGER = logging.getLogger(__name__)
 
+type NilesZR6ConfigEntry = ConfigEntry[NilesZR6Coordinator]
+
 
 class NilesZR6Coordinator(DataUpdateCoordinator[dict[int, ZoneStatus]]):
     """Polls all configured zones in a single short-lived connection."""
@@ -27,6 +31,7 @@ class NilesZR6Coordinator(DataUpdateCoordinator[dict[int, ZoneStatus]]):
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: NilesZR6ConfigEntry,
         client: NilesZR6Client,
         zones: list[int],
         scan_interval: int = DEFAULT_SCAN_INTERVAL,
@@ -35,6 +40,7 @@ class NilesZR6Coordinator(DataUpdateCoordinator[dict[int, ZoneStatus]]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=scan_interval),
         )
@@ -105,3 +111,17 @@ class NilesZR6Coordinator(DataUpdateCoordinator[dict[int, ZoneStatus]]):
             if zone in self.zones:
                 merged[zone] = status
         self.async_set_updated_data(merged)
+
+
+def device_info(entry: ConfigEntry) -> DeviceInfo:
+    """Device info shared by every entity of an entry.
+
+    Every platform must pass the full info: whichever platform registers the
+    device first determines its name, and with it the entity IDs.
+    """
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name="Niles ZR-6",
+        manufacturer="Niles Audio",
+        model="ZR-6 MultiZone Receiver",
+    )

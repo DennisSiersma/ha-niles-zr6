@@ -10,7 +10,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
@@ -140,6 +140,12 @@ class NilesZR6ConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            unique_id = f"{user_input[CONF_HOST]}:{user_input[CONF_PORT]}"
+            if any(
+                other.unique_id == unique_id and other.entry_id != entry.entry_id
+                for other in self._async_current_entries(include_ignore=False)
+            ):
+                return self.async_abort(reason="already_configured")
             if not await _async_validate_connection(
                 user_input[CONF_HOST], user_input[CONF_PORT]
             ):
@@ -147,6 +153,7 @@ class NilesZR6ConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 return self.async_update_reload_and_abort(
                     entry,
+                    unique_id=unique_id,
                     data_updates={
                         CONF_HOST: user_input[CONF_HOST],
                         CONF_PORT: user_input[CONF_PORT],
@@ -164,7 +171,7 @@ class NilesZR6ConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
-class NilesZR6OptionsFlow(OptionsFlow):
+class NilesZR6OptionsFlow(OptionsFlowWithReload):
     """Reconfigure zone count, scan interval and zone/source names."""
 
     def __init__(self) -> None:

@@ -10,15 +10,13 @@ from homeassistant.components.media_player import (
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_NUM_ZONES, CONF_SOURCES, CONF_ZONE_NAMES, DOMAIN
-from .coordinator import NilesZR6Coordinator
+from .coordinator import NilesZR6ConfigEntry, NilesZR6Coordinator, device_info
 from .protocol import (
     CMD_MUTE,
     CMD_OFF,
@@ -33,11 +31,11 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    entry: NilesZR6ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up media player entities, one per zone."""
-    coordinator: NilesZR6Coordinator = entry.runtime_data
+    coordinator = entry.runtime_data
     conf = {**entry.data, **entry.options}
     zone_names: dict[str, str] = conf.get(CONF_ZONE_NAMES, {})
     sources: list[str] = conf.get(
@@ -74,7 +72,7 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
     def __init__(
         self,
         coordinator: NilesZR6Coordinator,
-        entry: ConfigEntry,
+        entry: NilesZR6ConfigEntry,
         zone: int,
         name: str,
         sources: list[str],
@@ -85,13 +83,7 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
         self._attr_name = name
         self._attr_unique_id = f"{entry.entry_id}_zone_{zone}"
         self._attr_source_list = list(sources)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="Niles ZR-6",
-            manufacturer="Niles Audio",
-            model="ZR-6 MultiZone Receiver",
-            configuration_url=None,
-        )
+        self._attr_device_info = device_info(entry)
 
     @property
     def _status(self):
@@ -154,7 +146,7 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
         except NilesZR6Error as err:
             await self.coordinator.async_request_refresh()
             raise HomeAssistantError(
-                f"Zone {self._zone} command {code} failed: {err}"
+                f"Zone {self._zone}: command {code} failed: {err}"
             ) from err
         if statuses:
             self.coordinator.apply_statuses(statuses)
@@ -190,7 +182,7 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
         except NilesZR6Error as err:
             await self.coordinator.async_request_refresh()
             raise HomeAssistantError(
-                f"Zone {self._zone} set volume failed: {err}"
+                f"Zone {self._zone}: setting volume failed: {err}"
             ) from err
         if status is not None:
             self.coordinator.apply_status(status)
@@ -204,7 +196,11 @@ class NilesZoneMediaPlayer(CoordinatorEntity[NilesZR6Coordinator], MediaPlayerEn
 
     async def async_select_source(self, source: str) -> None:
         if source not in self._sources:
-            raise HomeAssistantError(f"Unknown source: {source}")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_source",
+                translation_placeholders={"source": source},
+            )
         await self._async_command(
             CMD_SOURCE[self._sources.index(source) + 1], verify_all=True
         )

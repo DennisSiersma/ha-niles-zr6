@@ -54,6 +54,10 @@
       "name": "Alle zones: bron kiezen (party-mode)",
       "description": "Selecteert in één keer een bron in alle party-mode-zones (znt global command). Zet die zones ook aan.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "De Niles ZR-6 om aan te sturen. Alleen nodig als er meer dan één is ingesteld."
+        },
         "source": {
           "name": "Bron",
           "description": "Bronnummer 1-6."
@@ -62,12 +66,22 @@
     },
     "all_zones_off": {
       "name": "Alle zones uit",
-      "description": "Zet alle zones in één keer uit (znt global command)."
+      "description": "Zet alle zones in één keer uit (znt global command).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "De Niles ZR-6 om aan te sturen. Alleen nodig als er meer dan één is ingesteld."
+        }
+      }
     },
     "tune": {
       "name": "Radio afstemmen",
       "description": "Stemt de ingebouwde tuner direct af. FM: 'XXX.X' (bijv. 102.7), AM: 'XXXX' (bijv. 0560). De tuner moet de gekozen bron zijn in de actieve zone.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "De Niles ZR-6 om aan te sturen. Alleen nodig als er meer dan één is ingesteld."
+        },
         "frequency": {
           "name": "Frequentie",
           "description": "Zenderfrequentie."
@@ -78,11 +92,29 @@
       "name": "Ruw commando sturen",
       "description": "Stuurt een ruw protocolcommando naar de ZR-6 en geeft de antwoordregels terug. Voor diagnose/gevorderd gebruik.",
       "fields": {
+        "config_entry_id": {
+          "name": "Receiver",
+          "description": "De Niles ZR-6 om aan te sturen. Alleen nodig als er meer dan één is ingesteld."
+        },
         "command": {
           "name": "Commando",
           "description": "Ruw ASCII-commando zonder carriage return, bijv. 'znc,5'."
         }
       }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "De gekozen Niles ZR-6 configuratie is niet gevonden."
+    },
+    "entry_not_loaded": {
+      "message": "De Niles ZR-6 is niet geladen."
+    },
+    "entry_required": {
+      "message": "Er is meer dan één Niles ZR-6 ingesteld; kies de receiver die je wilt gebruiken."
+    },
+    "unknown_source": {
+      "message": "Onbekende bron: {source}"
     }
   }
 }

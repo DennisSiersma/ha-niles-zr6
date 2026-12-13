@@ -93,8 +93,9 @@ class FakeZR6:
     async def stop(self):
         self._server.close()
         # Drop established connections first (simulates a bridge going away).
-        # Since Python 3.12.1 Server.wait_closed() waits until every client
-        # connection is closed, so closing them afterwards would hang forever.
+        # Since Python 3.12.1 Server.wait_closed() waits for every open
+        # connection, so closing them afterwards deadlocks on a persistent
+        # client connection.
         for w in list(self._writers):
             w.close()
         self._writers.clear()
