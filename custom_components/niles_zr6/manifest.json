@@ -1,6 +1,10 @@
 {
   "domain": "niles_zr6",
   "name": "Niles ZR-6 MultiZone Receiver",
+  "after_dependencies": [
+    "frontend",
+    "http"
+  ],
   "categories": [
     "media_entertainment.speakers_audio"
   ],
@@ -13,5 +17,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/DennisSiersma/ha-niles-zr6/issues",
   "requirements": [],
-  "version": "1.4.0"
+  "version": "1.5.0"
 }
