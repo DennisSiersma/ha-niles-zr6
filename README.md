@@ -53,9 +53,16 @@ If the integration is the **only** client on the bridge, switch the **connection
 
 ## Installation
 
-### HACS / Home Assistant Marketplace
+### HACS / Home Assistant Marketplace (recommended)
 
-Until the integration is listed in the default catalog, add it as a custom repository:
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DennisSiersma&repository=ha-niles-zr6&category=integration)
+
+1. Open HACS (or the Marketplace) in Home Assistant and search for **Niles ZR-6 MultiZone Receiver**.
+2. Install it and restart Home Assistant.
+
+#### Fallback: custom repository
+
+If the integration does not show up in the search, add it as a custom repository:
 
 1. In HACS, open **⋮ → Custom repositories**.
 2. Add `https://github.com/DennisSiersma/ha-niles-zr6` with type **Integration**.
