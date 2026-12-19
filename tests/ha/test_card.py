@@ -1,5 +1,6 @@
 """The dashboard card is served and loaded, and has what it needs to pair zones."""
 
+import hashlib
 from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
@@ -32,8 +33,9 @@ async def test_card_registered_with_versioned_url(hass):
     assert paths[0].url_path == CARD_URL
     assert paths[0].path == str(CARD_PATH)
     (url,) = hass.data[DATA_EXTRA_MODULE_URL]
-    assert url.startswith(f"{CARD_URL}?v=")
-    assert url != f"{CARD_URL}?v=None"
+    version, digest = url.removeprefix(f"{CARD_URL}?v=").rsplit("-", 1)
+    assert version and version != "None"
+    assert digest == hashlib.sha256(CARD_PATH.read_bytes()).hexdigest()[:8]
 
 
 async def test_card_skipped_without_frontend(hass):

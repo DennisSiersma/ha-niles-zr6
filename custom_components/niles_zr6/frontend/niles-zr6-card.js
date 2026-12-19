@@ -11,7 +11,7 @@
  * from a CDN and no build step is needed.
  */
 
-const CARD_VERSION = "1.5.0";
+const CARD_VERSION = "1.5.1";
 const DOMAIN = "niles_zr6";
 const TONE_MIN = -7;
 const TONE_MAX = 7;

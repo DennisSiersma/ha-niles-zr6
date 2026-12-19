@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.1 (2026-12-19)
+
+### Fixed
+- The dashboard card could stay on an old copy in the browser cache when the
+  integration was reinstalled with the same version number (for example a
+  test branch followed by the release). The card URL now also carries a hash
+  of the card file, so a changed card is always fetched again. This also
+  brings the Dutch description in the card picker to browsers that still had
+  the earlier copy.
+
 ## 1.5.0 (2026-12-19)
 
 ### Added
