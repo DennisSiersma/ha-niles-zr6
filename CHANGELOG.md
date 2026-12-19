@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 (unreleased)
+## 1.5.0 (2026-12-19)
 
 ### Added
 - **Dashboard card** `custom:niles-zr6-card`, shipped with the integration and
