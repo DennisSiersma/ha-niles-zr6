@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.0 (2026-12-19)
+
+### Added
+- **Dashboard card** `custom:niles-zr6-card`, shipped with the integration and
+  loaded automatically (no dashboard resource needed). It finds the zones of a
+  receiver by itself and offers power, source, volume slider and steps, mute,
+  bass/treble, party mode, all zones off, the tuner and the connection status.
+  Visual editor, theme colours, English and Dutch.
+- Bass/treble number entities expose `zone` and `control` attributes, so the
+  card pairs them with their zone without relying on entity IDs.
+
+### Fixed
+- **Zones flipping on and off every poll.** Right after a zone switch the
+  ZR-6 answers the status query with the new zone number but the previous
+  zone's data. The integration now waits 0.3 s after switching zones, reads
+  the status twice and only accepts a status the amp repeats. Reads of the
+  zone that is already selected (volume and tone loops) skip the wait. A
+  poll of four zones now takes about 2.3 s instead of 0.8 s.
+
+### Changed
+- `frontend` and `http` added as `after_dependencies` (to serve the card).
+
 ## 1.4.0 (2026-12-13)
 
 Release-readiness for the HACS default catalog / Home Assistant Marketplace.

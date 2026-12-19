@@ -81,6 +81,12 @@ class NilesToneNumber(CoordinatorEntity[NilesZR6Coordinator], NumberEntity):
         return super().available and self._status is not None
 
     @property
+    def extra_state_attributes(self) -> dict[str, int | str]:
+        # Lets the dashboard card pair tone controls with their zone without
+        # relying on (renameable) entity IDs or names.
+        return {"zone": self._zone, "control": self._control}
+
+    @property
     def native_value(self) -> float | None:
         status = self._status
         if status is None:

@@ -46,6 +46,12 @@ MAX_VOLUME_STEPS = 110
 MAX_VOLUME_ROUNDS = 4
 MAX_TONE_STEPS = 16
 
+# After a zone select (znc,4) the ZR-6 needs a moment before its status reply
+# (znc,5) describes the new zone: a reply sent too soon carries the new zone
+# number with the previous zone's data. Measured on real hardware, where a
+# query 100 ms after the select regularly returned the previous zone's data.
+ZONE_SETTLE = 0.3
+
 
 @dataclass
 class ZoneStatus:
@@ -102,6 +108,10 @@ class NilesZR6Client:
         self._preader: asyncio.StreamReader | None = None
         self._pwriter: asyncio.StreamWriter | None = None
         self._dirty = False
+        self.zone_settle = ZONE_SETTLE
+        # Zone we last selected and confirmed; None when unknown (new
+        # connection, or after a command that may have moved the selection).
+        self._active_zone: int | None = None
 
     async def _acquire(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
         """Return a connection: fresh per call (shared mode) or reused
@@ -115,9 +125,12 @@ class NilesZR6Client:
                 self._preader, self._pwriter = await self._open()
                 await self._flush_input(self._preader)
                 self._dirty = False
+                self._active_zone = None
             return self._preader, self._pwriter
         reader, writer = await self._open()
         await self._flush_input(reader)
+        # Another controller may have used the bridge since our last session.
+        self._active_zone = None
         return reader, writer
 
     async def _release(self, writer: asyncio.StreamWriter) -> None:
@@ -224,30 +237,20 @@ class NilesZR6Client:
     ) -> None:
         """Send one zone specific command and validate its response."""
         await self._send(writer, f"zsc,{zone},{code}")
+        # Whether a zone command moves the amp's active zone is undocumented;
+        # treat the selection as unknown so the next status read settles.
+        self._active_zone = None
         response = await self._read_until_prefix(reader, ("rzsc",))
         if "FAIL" in response:
             raise NilesZR6Error(f"Command zsc,{zone},{code} failed: {response}")
 
-    async def _poll_zone(
+    async def _query_status(
         self,
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
         zone: int,
     ) -> ZoneStatus | None:
-        """Select a zone, query its status, and validate the reply.
-
-        Returns None if no valid reply for *this* zone was received (e.g.
-        because another controller changed the amp's active control zone
-        between our select and query).
-        """
-        await self._send(writer, f"znc,4,{zone}")
-        rznc = await self._read_until_prefix(reader, ("rznc,4,",))
-        if rznc:
-            parts = rznc.split(",")
-            if len(parts) >= 3 and parts[2].strip() != str(zone):
-                _LOGGER.debug(
-                    "Zone %s: select confirmed a different zone (%s)", zone, rznc
-                )
+        """Ask the active zone for its status; None unless it is *zone*'s."""
         await self._send(writer, "znc,5")
         line = await self._read_until_prefix(reader, ("usc,2",))
         status = parse_usc(line)
@@ -260,7 +263,58 @@ class NilesZR6Client:
             _LOGGER.debug(
                 "Zone %s: discarding status reply for zone %s", zone, status.zone
             )
+            self._active_zone = None
             return None
+        return status
+
+    async def _poll_zone(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        zone: int,
+    ) -> ZoneStatus | None:
+        """Select a zone, query its status, and validate the reply.
+
+        After switching to another zone the amp needs a moment before its
+        status reply describes the new zone (see ZONE_SETTLE); until then it
+        answers with the new zone number but the previous zone's data. So
+        after a switch we wait, then read twice and only accept a status the
+        amp repeats. Returns None if no valid reply for *this* zone was
+        received; the coordinator then keeps the last known status.
+        """
+        switched = self._active_zone != zone
+        await self._send(writer, f"znc,4,{zone}")
+        rznc = await self._read_until_prefix(reader, ("rznc,4,",))
+        if rznc:
+            parts = rznc.split(",")
+            if len(parts) >= 3 and parts[2].strip() != str(zone):
+                _LOGGER.debug(
+                    "Zone %s: select confirmed a different zone (%s)", zone, rznc
+                )
+        if not switched:
+            return await self._query_status(reader, writer, zone)
+        self._active_zone = None
+        if self.zone_settle:
+            await asyncio.sleep(self.zone_settle)
+        status = await self._query_status(reader, writer, zone)
+        if status is None:
+            return None
+        confirm = await self._query_status(reader, writer, zone)
+        if confirm != status:
+            _LOGGER.debug(
+                "Zone %s: status changed between reads (%s -> %s); reading again",
+                zone,
+                status,
+                confirm,
+            )
+            if self.zone_settle:
+                await asyncio.sleep(self.zone_settle)
+            third = await self._query_status(reader, writer, zone)
+            if third is None or third != confirm:
+                _LOGGER.debug("Zone %s: no stable status this cycle", zone)
+                return None
+            status = third
+        self._active_zone = zone
         return status
 
     async def _poll_zone_retry(
@@ -430,6 +484,7 @@ class NilesZR6Client:
             reader, writer = await self._acquire()
             try:
                 await self._send(writer, f"znt,{code},h")
+                self._active_zone = None
                 response = await self._read_until_prefix(reader, ("rznt",))
                 if "FAIL" in response:
                     raise NilesZR6Error(f"Command znt,{code},h failed: {response}")
@@ -462,6 +517,8 @@ class NilesZR6Client:
             reader, writer = await self._acquire()
             try:
                 await self._send(writer, command)
+                # A raw command can select another zone.
+                self._active_zone = None
                 lines: list[str] = []
                 for _ in range(10):
                     try:

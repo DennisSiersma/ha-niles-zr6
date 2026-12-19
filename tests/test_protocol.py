@@ -81,6 +81,15 @@ class FakeZR6:
         self.commands = []
         self.tone_supported = True
         self.linked_zones = set()  # zones that share power/source (Zone Linking)
+        # Real-hardware quirk: right after a zone switch the status reply
+        # carries the new zone number with the previous zone's data. Either
+        # for a time window (stale_seconds) or for a number of replies
+        # (stale_replies).
+        self.stale_seconds = 0.0
+        self.stale_replies = 0
+        self._previous_zone = None
+        self._switched_at = 0.0
+        self._stale_left = 0
         self._server = None
         self.port = None
 
@@ -102,7 +111,15 @@ class FakeZR6:
         await self._server.wait_closed()
 
     def _status_line(self):
-        z = self.zones[self.active_zone]
+        data_zone = self.active_zone
+        if self._previous_zone is not None:
+            loop_time = asyncio.get_running_loop().time()
+            if self._stale_left > 0:
+                self._stale_left -= 1
+                data_zone = self._previous_zone
+            elif loop_time - self._switched_at < self.stale_seconds:
+                data_zone = self._previous_zone
+        z = self.zones[data_zone]
         return (
             f"usc,2,{self.active_zone},{z.source},{int(z.power)},"
             f"{z.volume},{int(z.muted)},{z.bass},{z.treble}\r"
@@ -155,7 +172,12 @@ class FakeZR6:
                 parts = cmd.split(",")
                 reply = ""
                 if parts[0] == "znc" and parts[1] == "4":
-                    self.active_zone = int(parts[2])
+                    new_zone = int(parts[2])
+                    if new_zone != self.active_zone:
+                        self._previous_zone = self.active_zone
+                        self._switched_at = asyncio.get_running_loop().time()
+                        self._stale_left = self.stale_replies
+                    self.active_zone = new_zone
                     reply = f"rznc,4,{self.active_zone}\r"
                 elif parts[0] == "znc" and parts[1] == "5":
                     reply = self._status_line()
@@ -190,6 +212,8 @@ class FakeServerTestCase(unittest.IsolatedAsyncioTestCase):
         self.server = FakeZR6()
         await self.server.start()
         self.client = NilesZR6Client("127.0.0.1", self.server.port)
+        # The fake answers instantly unless a test enables its stale-data quirk.
+        self.client.zone_settle = 0
 
     async def asyncTearDown(self):
         await self.server.stop()
@@ -395,6 +419,59 @@ class TestConnectionErrors(unittest.IsolatedAsyncioTestCase):
         client = NilesZR6Client("127.0.0.1", 1)  # nothing listens here
         with self.assertRaises(NilesZR6Error):
             await client.async_get_status([1])
+
+
+class TestZoneSwitchSettling(FakeServerTestCase):
+    """The ZR-6 reports the previous zone's data right after a zone switch."""
+
+    def _distinct_zones(self):
+        self.server.zones[1].power, self.server.zones[1].volume = False, 24
+        self.server.zones[2].power, self.server.zones[2].source, self.server.zones[2].volume = True, 3, 27
+        self.server.zones[3].power, self.server.zones[3].volume = False, 37
+        self.server.zones[4].power, self.server.zones[4].source, self.server.zones[4].volume = True, 3, 27
+
+    def _assert_real(self, statuses):
+        self.assertEqual([statuses[z].power for z in (1, 2, 3, 4)], [False, True, False, True])
+        self.assertEqual([statuses[z].volume for z in (1, 2, 3, 4)], [24, 27, 37, 27])
+
+    async def test_without_settling_the_quirk_corrupts_states(self):
+        # Documents the hardware behaviour the settle delay protects against.
+        self._distinct_zones()
+        self.server.stale_seconds = 0.2
+        statuses = await self.client.async_get_status([1, 2, 3, 4])
+        self.assertNotEqual(
+            [statuses[z].power for z in (1, 2, 3, 4)], [False, True, False, True]
+        )
+
+    async def test_settle_delay_gives_each_zone_its_own_data(self):
+        self._distinct_zones()
+        self.server.stale_seconds = 0.1
+        self.client.zone_settle = 0.15
+        for _ in range(3):
+            self._assert_real(await self.client.async_get_status([1, 2, 3, 4]))
+
+    async def test_second_read_catches_a_stale_first_reply(self):
+        # One stale reply per switch: the double read must notice the change
+        # and use the confirmed status, not the first one.
+        self._distinct_zones()
+        self.server.stale_replies = 1
+        self._assert_real(await self.client.async_get_status([1, 2, 3, 4]))
+
+    async def test_same_zone_reads_skip_the_settle_delay(self):
+        # Persistent connection: once zone 3 is selected and confirmed, the
+        # volume and tone loops re-read it without waiting again.
+        self._distinct_zones()
+        client = NilesZR6Client("127.0.0.1", self.server.port, persistent=True)
+        client.zone_settle = 0.3
+        try:
+            await client.async_get_status([3])
+            loop = asyncio.get_running_loop()
+            start = loop.time()
+            statuses = await client.async_get_status([3])
+            self.assertEqual(statuses[3].volume, 37)
+            self.assertLess(loop.time() - start, 0.25)
+        finally:
+            await client.async_disconnect()
 
 
 if __name__ == "__main__":

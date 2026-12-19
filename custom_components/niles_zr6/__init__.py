@@ -18,6 +18,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
+from .card import async_register_card
 from .const import (
     ATTR_COMMAND,
     ATTR_FREQUENCY,
@@ -108,7 +109,8 @@ def _get_coordinator(hass: HomeAssistant, call: ServiceCall) -> NilesZR6Coordina
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions (once, independent of entries)."""
+    """Register the actions and the dashboard card (once, independent of entries)."""
+    await async_register_card(hass)
 
     async def _all_zones_source(call: ServiceCall) -> None:
         coordinator = _get_coordinator(hass, call)
