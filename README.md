@@ -13,6 +13,43 @@ Each zone becomes a `media_player` entity with:
 
 Diagnostic entities: connection `binary_sensor` and last-response `sensor`. A diagnostics download is available on the config entry.
 
+A ready-made **dashboard card** ships with the integration (see *Dashboard card*).
+
+## Dashboard card
+
+The integration includes a card that offers every function in one place: per zone power, source, volume (slider and steps), mute, bass and treble, plus party mode, all zones off, the tuner and the connection status. It is loaded automatically: there is no dashboard resource to add and nothing extra to install.
+
+Add it from the dashboard editor (**Add card → Niles ZR-6**) or in YAML:
+
+```yaml
+type: custom:niles-zr6-card
+```
+
+The card finds the zones of your receiver by itself. All options are optional and can also be set in the visual editor:
+
+| Option | Default | Description |
+|---|---|---|
+| `title` | device name | Card title |
+| `entities` | all zones | List of zone `media_player` entities to show, in this order |
+| `device_id` | first receiver | Which receiver to show when you have more than one |
+| `show_tone` | `true` | Bass and treble per zone |
+| `show_party` | `true` | Party mode (one source in all party-mode zones) and all zones off |
+| `show_tuner` | `true` | Direct tuning of the built-in tuner |
+| `show_status` | `true` | Zones on and connection status in the header |
+
+Example with a selection of zones:
+
+```yaml
+type: custom:niles-zr6-card
+title: Audio downstairs
+entities:
+  - media_player.niles_zr_6_living_room
+  - media_player.niles_zr_6_kitchen
+show_tuner: false
+```
+
+The card follows your Home Assistant theme and language (English and Dutch). After updating the integration, reload the browser page once if the card does not show the new version.
+
 ## Services
 
 | Service | Description |

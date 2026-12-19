@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (unreleased)
+
+### Added
+- **Dashboard card** `custom:niles-zr6-card`, shipped with the integration and
+  loaded automatically (no dashboard resource needed). It finds the zones of a
+  receiver by itself and offers power, source, volume slider and steps, mute,
+  bass/treble, party mode, all zones off, the tuner and the connection status.
+  Visual editor, theme colours, English and Dutch.
+- Bass/treble number entities expose `zone` and `control` attributes, so the
+  card pairs them with their zone without relying on entity IDs.
+
+### Changed
+- `frontend` and `http` added as `after_dependencies` (to serve the card).
+
 ## 1.4.0 (2026-12-13)
 
 Release-readiness for the HACS default catalog / Home Assistant Marketplace.
