@@ -666,7 +666,8 @@ if (!customElements.get("niles-zr6-card")) {
   window.customCards.push({
     type: "niles-zr6-card",
     name: "Niles ZR-6",
-    description: strings(document.querySelector("home-assistant")?.hass).card_description,
+    // hass is not there yet when this module loads; the page language is.
+    description: strings({ language: document.documentElement.lang || navigator.language }).card_description,
     preview: true,
     documentationURL: "https://github.com/DennisSiersma/ha-niles-zr6#dashboard-card",
   });
